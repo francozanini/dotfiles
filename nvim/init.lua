@@ -721,6 +721,11 @@ do
     -- is created automatically on attach.
     eslint = {},
 
+    -- Emmet abbreviations (`span.foo`, `ul>li*3`) offered as completions in markup files.
+    emmet_language_server = {
+      filetypes = { 'html', 'css', 'javascriptreact', 'typescriptreact', 'blade' },
+    },
+
     -- Tailwind class autocomplete/hover/lint. Root detection already falls back to package.json's
     -- `tailwindcss` dependency (works with v4's config-less setup, no tailwind.config.js needed).
     tailwindcss = {
@@ -955,7 +960,7 @@ do
   vim.pack.add { { src = gh 'nvim-treesitter/nvim-treesitter', version = 'main' } }
 
   -- Ensure basic parsers are installed
-  local parsers = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'rust', 'toml', 'vim', 'vimdoc' }
+  local parsers = { 'bash', 'c', 'diff', 'html', 'javascript', 'typescript', 'tsx', 'php', 'blade', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'rust', 'toml', 'vim', 'vimdoc' }
   require('nvim-treesitter').install(parsers)
 
   ---@param buf integer
@@ -978,6 +983,17 @@ do
     -- Enable treesitter based indentation
     if has_indent_query then vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()" end
   end
+
+  -- Auto-close (`<span>` → `<span></span>`) and auto-rename paired HTML/JSX tags.
+  vim.pack.add { gh 'windwp/nvim-ts-autotag' }
+  require('nvim-ts-autotag').setup {
+    opts = {
+      enable_close = true,
+      enable_rename = true,
+      enable_close_on_slash = true,
+    },
+    aliases = { blade = 'html' },
+  }
 
   local available_parsers = require('nvim-treesitter').get_available()
   vim.api.nvim_create_autocmd('FileType', {
