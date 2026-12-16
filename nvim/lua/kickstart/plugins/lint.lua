@@ -47,6 +47,6 @@ vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'InsertLeave' }, {
     -- Only run the linter in buffers that you can modify in order to
     -- avoid superfluous noise, notably within the handy LSP pop-ups that
     -- describe the hovered symbol using Markdown.
-    if vim.bo.modifiable then lint.try_lint() end
+    if vim.bo.modifiable then lint.try_lint(nil, { ignore_errors = true }) end -- skip linters that aren't installed (e.g. phpstan outside Laravel projects that have it)
   end,
 })

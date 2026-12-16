@@ -144,3 +144,15 @@ export HOMEBREW_NO_AUTO_UPDATE=true
 if [[ -z "$TMUX" ]] && [[ $- == *i* ]] && command -v tmux >/dev/null 2>&1; then
   exec tmux new-session -A -s main
 fi
+
+
+# Herd injected PHP binary.
+export PATH="/Users/francozanini/Library/Application Support/Herd/bin":$PATH
+
+
+# Herd injected PHP 8.3 configuration.
+export HERD_PHP_83_INI_SCAN_DIR="/Users/francozanini/Library/Application Support/Herd/config/php/83"
+
+
+# Herd injected PHP 8.6 configuration.
+export HERD_PHP_86_INI_SCAN_DIR="/Users/francozanini/Library/Application Support/Herd/config/php/86"

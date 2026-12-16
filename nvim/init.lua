@@ -699,9 +699,30 @@ do
   -- Enable the following language servers
   --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
   --  See `:help lsp-config` for information about keys and how to configure
+  -- TypeScript 7 (the Go port) ships no tsserver.js, so ts_ls can't use it; `tsgo` below covers those.
+  local js_root_markers = { 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock' }
+  local function is_native_typescript(root)
+    local lib = root .. '/node_modules/typescript/lib/'
+    return vim.uv.fs_stat(lib .. 'tsc.js') ~= nil and vim.uv.fs_stat(lib .. 'tsserver.js') == nil
+  end
+
   ---@type table<string, vim.lsp.Config>
   local servers = {
-    -- clangd = {},
+    -- C/C++. Mason's upstream clangd is newer than Apple's /usr/bin one and wins on PATH.
+    -- Reads compile_commands.json (symlink it from build/<preset>/ into the project root).
+    clangd = {
+      cmd = {
+        'clangd',
+        '--background-index', -- index the whole project for workspace symbols / find references
+        '--clang-tidy', -- extra lint diagnostics, configured per project via .clang-tidy
+        '--header-insertion=iwyu', -- completion adds the missing #include
+        '--completion-style=detailed',
+        -- Lets upstream clangd ask these compilers for their system include paths (Apple SDK / libc++).
+        '--query-driver=/usr/bin/c++,/usr/bin/clang++,/opt/homebrew/bin/*',
+      },
+    },
+    -- CMakeLists.txt completion, hover, and diagnostics.
+    neocmake = {},
     -- gopls = {},
     -- pyright = {},
     -- rust_analyzer = {},
@@ -710,7 +731,13 @@ do
     --    https://github.com/pmizio/typescript-tools.nvim
     --
     -- But for many setups, the LSP (`ts_ls`) will work just fine
-    ts_ls = {},
+    ts_ls = {
+      root_dir = function(bufnr, on_dir)
+        local root = vim.fs.root(bufnr, { js_root_markers, { '.git' } })
+        if root and is_native_typescript(root) then return end
+        on_dir(root or vim.fn.getcwd())
+      end,
+    },
 
     -- Angular-aware diagnostics/completion/go-to-def for .html templates and inline templates.
     -- Probes the project's own node_modules for @angular/language-service + typescript, so it
@@ -739,6 +766,31 @@ do
             },
           },
         },
+      },
+    },
+
+    -- PHP: completion, auto-imports, go-to-definition, hover. Installed by Mason.
+    intelephense = {},
+
+    -- PHP code actions only (`gra` → "Import class", etc.); intelephense's free tier has none.
+    -- Everything intelephense already does is switched off so nothing shows up twice.
+    phpactor = {
+      on_attach = function(client)
+        local caps = client.server_capabilities
+        caps.completionProvider = nil
+        caps.hoverProvider = nil
+        caps.signatureHelpProvider = nil
+        caps.definitionProvider = nil
+        caps.referencesProvider = nil
+        caps.documentSymbolProvider = nil
+        caps.workspaceSymbolProvider = nil
+        caps.documentHighlightProvider = nil
+        caps.documentFormattingProvider = nil
+        caps.documentRangeFormattingProvider = nil
+      end,
+      handlers = {
+        -- intelephense already reports the same problems
+        ['textDocument/publishDiagnostics'] = function() end,
       },
     },
 
@@ -816,6 +868,19 @@ do
     vim.lsp.config(name, server)
     vim.lsp.enable(name)
   end
+
+  -- Kept out of `servers` so mason doesn't install a global tsgo: the workspace's own `tsc` is the server.
+  vim.lsp.config('tsgo', {
+    cmd = function(dispatchers, config)
+      local tsc = vim.fs.joinpath(config.root_dir, 'node_modules/.bin/tsc')
+      return vim.lsp.rpc.start({ tsc, '--lsp', '--stdio' }, dispatchers)
+    end,
+    root_dir = function(bufnr, on_dir)
+      local root = vim.fs.root(bufnr, js_root_markers)
+      if root and is_native_typescript(root) then on_dir(root) end
+    end,
+  })
+  vim.lsp.enable 'tsgo'
 end
 
 -- ============================================================
@@ -834,6 +899,9 @@ do
         -- python = true,
         php = true,
         rust = true,
+        -- No formatter listed for c/cpp: falls back to clangd, which follows the project's .clang-format.
+        c = true,
+        cpp = true,
         html = true,
         typescript = true,
         javascript = true,
@@ -960,7 +1028,7 @@ do
   vim.pack.add { { src = gh 'nvim-treesitter/nvim-treesitter', version = 'main' } }
 
   -- Ensure basic parsers are installed
-  local parsers = { 'bash', 'c', 'diff', 'html', 'javascript', 'typescript', 'tsx', 'php', 'blade', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'rust', 'toml', 'vim', 'vimdoc' }
+  local parsers = { 'bash', 'c', 'cpp', 'cmake', 'diff', 'html', 'javascript', 'typescript', 'tsx', 'php', 'blade', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'rust', 'toml', 'vim', 'vimdoc' }
   require('nvim-treesitter').install(parsers)
 
   ---@param buf integer
@@ -1047,8 +1115,6 @@ do
 end
 
 do
-  vim.lsp.enable('intelephense')
-  vim.lsp.enable('phpactor')
   vim.opt.relativenumber = true
   vim.opt.autoread = true
   vim.opt.swapfile = false
@@ -1060,8 +1126,11 @@ do
   require('lint').linters_by_ft = {
       php = { "phpstan" }
   }
+  -- keep nvim-lint's defaults (the JSON output its parser needs) and only add the memory limit
   require('lint').linters.phpstan.args = {
       'analyze',
+      '--error-format=json',
+      '--no-progress',
       '--memory-limit=1G',
   }
 end
