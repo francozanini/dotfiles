@@ -858,6 +858,9 @@ do
   vim.list_extend(ensure_installed, {
     -- You can add other tools here that you want Mason to install
     'prettier',
+    'prettierd',
+    -- Global fallback; conform prefers a project's own vendor/bin/pint.
+    'pint',
     -- Rust debugger. rustaceanvim discovers it here on its own.
     'codelldb',
   })
