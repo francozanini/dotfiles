@@ -384,9 +384,22 @@ do
   -- change the command under that to load whatever the name of that colorscheme is.
   --
   -- If you want to see what colorschemes are already installed, you can use `:Telescope colorscheme`.
-  vim.pack.add { gh 'Shatur/neovim-ayu' }
-  require('ayu').setup { mirage = true }
-  vim.cmd.colorscheme 'ayu-mirage'
+  vim.pack.add { gh 'folke/tokyonight.nvim' }
+  require('tokyonight').setup {
+    style = 'night',
+    -- Rex paints the editor's background itself, so the two always match.
+    -- bg is Rex's Merino Dark, which the theme blends highlights against;
+    -- floats and sidebars stay a shade darker, as in stock Tokyo Night.
+    transparent = true,
+    styles = { sidebars = 'dark', floats = 'dark' },
+    on_colors = function(colors)
+      colors.bg = '#0d1117'
+      colors.bg_dark = '#090c10'
+      colors.bg_float = '#090c10'
+      colors.bg_sidebar = '#090c10'
+    end,
+  }
+  vim.cmd.colorscheme 'tokyonight-night'
 
   -- Highlight todo, notes, etc in comments
   vim.pack.add { gh 'folke/todo-comments.nvim' }
@@ -766,7 +779,9 @@ do
     -- PHP code actions only (`gra` → "Import class", etc.); intelephense's free tier has none.
     -- Everything intelephense already does is switched off so nothing shows up twice.
     phpactor = {
-      on_attach = function(client)
+      -- on_init, not on_attach: LspAttach runs before on_attach, so the document highlight
+      -- autocommands would be set up for a capability that's gone a moment later.
+      on_init = function(client)
         local caps = client.server_capabilities
         caps.completionProvider = nil
         caps.hoverProvider = nil
@@ -899,12 +914,15 @@ do
         html = true,
         typescript = true,
         javascript = true,
+        typescriptreact = true,
+        javascriptreact = true,
+        css = true,
       }
-      if enabled_filetypes[vim.bo[bufnr].filetype] then
-        return { timeout_ms = 500 }
-      else
-        return nil
-      end
+      local filetype = vim.bo[bufnr].filetype
+      if not enabled_filetypes[filetype] then return nil end
+      -- Pint takes up to ~1.7s on a 1,200-line model, so 500ms timed out and left PHP unformatted.
+      if filetype == 'php' then return { timeout_ms = 3000 } end
+      return { timeout_ms = 500 }
     end,
     default_format_opts = {
       lsp_format = 'fallback', -- Use external formatters if configured below, otherwise use LSP formatting. Set to `false` to disable LSP formatting entirely.
@@ -918,6 +936,9 @@ do
       -- You can use 'stop_after_first' to run the first available formatter from the list
       javascript = { "prettierd", "prettier", stop_after_first = true },
       typescript = { "prettierd", "prettier", stop_after_first = true },
+      typescriptreact = { "prettierd", "prettier", stop_after_first = true },
+      javascriptreact = { "prettierd", "prettier", stop_after_first = true },
+      css = { "prettierd", "prettier", stop_after_first = true },
       html = { "prettier" },
       php = { "pint" },
     },
