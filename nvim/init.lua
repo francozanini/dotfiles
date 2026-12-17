@@ -384,9 +384,9 @@ do
   -- change the command under that to load whatever the name of that colorscheme is.
   --
   -- If you want to see what colorschemes are already installed, you can use `:Telescope colorscheme`.
-  vim.pack.add { gh 'folke/tokyonight.nvim' }
-  require('tokyonight').setup { style = 'night' }
-  vim.cmd.colorscheme 'tokyonight-night'
+  vim.pack.add { gh 'Shatur/neovim-ayu' }
+  require('ayu').setup { mirage = true }
+  vim.cmd.colorscheme 'ayu-mirage'
 
   -- Highlight todo, notes, etc in comments
   vim.pack.add { gh 'folke/todo-comments.nvim' }
